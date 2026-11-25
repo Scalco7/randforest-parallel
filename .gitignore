@@ -1,0 +1,37 @@
+# Ficheiros objeto e bibliotecas compiladas
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.la
+*.lo
+
+# Executáveis e depuração
+*.out
+*.exe
+*.elf
+*.app
+*.dSYM/
+*.pdb
+*.ilk
+*.map
+*.exp
+
+# Pré-compilação e dependências
+*.d
+*.gch
+*.pch
+
+# Pastas de build comuns
+build/
+out/
+bin/
+Debug/
+Release/
+CMakeFiles/
+CMakeCache.txt
+cmake-build-*/
