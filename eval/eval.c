@@ -2,93 +2,8 @@
 #include <stdlib.h>
 #include "eval.h"
 #include "../utils/log.h"
-#include <pthread.h>
 
-#define NUM_THREADS 4
-
-typedef struct
-{
-    double **data;
-    const RandomForestParameters *params;
-    const struct dim *csv_dim;
-    const size_t k_folds;
-} thread_common;
-
-typedef struct
-{
-    int tid;
-    unsigned int seed;
-    const thread_common *common;
-} thread_data;
-
-void *cross_validate_fold(void *arg)
-{
-    thread_data *args = (thread_data *)arg;
-
-    int tid = args->tid;
-    unsigned int seed = args->seed;
-    double **data = args->common->data;
-    const RandomForestParameters *params = args->common->params;
-    const struct dim *csv_dim = args->common->csv_dim;
-    const size_t k_folds = args->common->k_folds;
-
-    double *sumAccuracy = (double *)malloc(sizeof(double));
-    *sumAccuracy = 0;
-
-    size_t rows = csv_dim->rows;
-    size_t cols = csv_dim->cols;
-    size_t rowsPerFold = rows / k_folds;
-
-    for (size_t foldIdx = tid; foldIdx < k_folds; foldIdx += NUM_THREADS)
-    {
-        size_t train_rows = rows - rowsPerFold;
-        double **train_data = malloc(train_rows * sizeof(double *));
-        size_t train_idx = 0;
-        size_t test_start = foldIdx * rowsPerFold;
-        size_t test_end = test_start + rowsPerFold;
-
-        // IMP: Remove IF that runs 28 times doing nothing
-        for (size_t i = 0; i < test_start; ++i)
-        {
-            train_data[train_idx++] = data[i];
-        }
-        for (size_t i = test_end; i < rows; ++i)
-        {
-            train_data[train_idx++] = data[i];
-        }
-
-        struct dim train_dim = {train_rows, cols};
-        const ModelContext ctx = {
-            .testingFoldIdx = foldIdx,
-            .rowsPerFold = rowsPerFold,
-            .seed = tid+seed};
-        // Train on training data only
-        const DecisionTreeNode **random_forest = train_model(
-            train_data,
-            params,
-            &train_dim,
-            &ctx);
-        // Evaluate on the test fold (still using the full data array for eval_model, which uses ctx to select test rows)
-        const double accuracy = eval_model(
-            random_forest,
-            data,
-            params,
-            csv_dim,
-            &ctx);
-
-        *sumAccuracy += accuracy;
-        free_random_forest(&random_forest, params->n_estimators);
-        free(train_data);
-
-        // printf("[THREAD %d] fold: %lu - accuracy: %f\n", tid, foldIdx, accuracy);
-    }
-
-    // printf("[THREAD %d] sum: %f\n", tid, *sumAccuracy);
-
-    pthread_exit((void *)sumAccuracy);
-}
-
-void hyperparameter_search(double **data, struct dim *csv_dim, unsigned int seed)
+void hyperparameter_search(double **data, struct dim *csv_dim)
 {
     // Init the options for number of trees to: 10, 100, 1000.
     size_t n = 3;
@@ -128,23 +43,26 @@ void hyperparameter_search(double **data, struct dim *csv_dim, unsigned int seed
                 .n_estimators = n_estimators,
                 .max_depth = max_depth,
                 .min_samples_leaf = min_samples_leaf,
-                .max_features = max_features};
+                .max_features = max_features
+            };
 
             log_if_level(0, "[hyperparameter search] testing params:\n  n_estimators: %ld\n  max_depth: %ld\n  min_samples_leaf: %ld\n  max_features: %ld\n",
-                         params.n_estimators,
-                         params.max_depth,
-                         params.min_samples_leaf,
-                         params.max_features);
+                   params.n_estimators,
+                   params.max_depth,
+                   params.min_samples_leaf,
+                   params.max_features);
+
+
+
 
             double cv_accuracy = cross_validate(data,
                                                 &params,
                                                 csv_dim,
-                                                k_folds,
-                                                seed);
+                                                k_folds);
 
             log_if_level(0, "[hyperparameter search] cross validation accuracy: %f%% (%ld%%)\n",
-                         (cv_accuracy * 100),
-                         (long)(cv_accuracy * 100));
+                       (cv_accuracy * 100),
+                       (long)(cv_accuracy * 100));
 
             // Update best accuracy and best parameters found so far from the hyperparameter search.
             if (cv_accuracy > best_accuracy)
@@ -185,7 +103,7 @@ double eval_model(const DecisionTreeNode **random_forest,
         int ground_truth = (int)data[row_id][csv_dim->cols - 1];
 
         log_if_level(1, "majority vote:  %ld |  ground truth: %d\n",
-                     prediction, ground_truth);
+                prediction, ground_truth);
 
         // if (log_level > 1)
         //     printf("majority vote: %d | %d ground truth\n", prediction, ground_truth);
@@ -199,39 +117,51 @@ double eval_model(const DecisionTreeNode **random_forest,
 double cross_validate(double **data,
                       const RandomForestParameters *params,
                       const struct dim *csv_dim,
-                      const size_t k_folds,
-                      unsigned int seed)
+                      const size_t k_folds)
 {
     double sumAccuracy = 0;
+    size_t rows = csv_dim->rows;
+    size_t cols = csv_dim->cols;
+    size_t rowsPerFold = rows / k_folds;
 
-    pthread_t threads[NUM_THREADS];
-    thread_data threads_data[NUM_THREADS];
-    long t;
-    void *status;
-
-    thread_common common_data = {
-        .data = data,
-        .params = params,
-        .csv_dim = csv_dim,
-        .k_folds = k_folds,
-    };
-
-    for (t = 0; t < NUM_THREADS; t++)
+    for (size_t foldIdx = 0; foldIdx < k_folds; ++foldIdx)
     {
-        threads_data[t].tid = t;
-        threads_data[t].seed = seed;
-        threads_data[t].common = &common_data;
+        // Allocate training data (all rows except the test fold)
+        size_t train_rows = rows - rowsPerFold;
+        double **train_data = malloc(train_rows * sizeof(double*));
+        size_t train_idx = 0;
+        size_t test_start = foldIdx * rowsPerFold;
+        size_t test_end = test_start + rowsPerFold;
 
-        pthread_create(&threads[t], NULL, cross_validate_fold, (void *)&threads_data[t]);
+        // IMP: Remove IF that runs 28 times doing nothing 
+        for (size_t i = 0; i < test_start; ++i) {
+            train_data[train_idx++] = data[i];
+        }
+        for (size_t i = test_end; i < rows; ++i) {
+            train_data[train_idx++] = data[i];
+        }
+
+        struct dim train_dim = {train_rows, cols};
+        const ModelContext ctx = {
+            .testingFoldIdx = foldIdx,
+            .rowsPerFold = rowsPerFold
+        };
+        // Train on training data only
+        const DecisionTreeNode **random_forest = train_model(
+            train_data,
+            params,
+            &train_dim,
+            &ctx);
+        // Evaluate on the test fold (still using the full data array for eval_model, which uses ctx to select test rows)
+        const double accuracy = eval_model(
+            random_forest,
+            data,
+            params,
+            csv_dim,
+            &ctx);
+        sumAccuracy += accuracy;
+        free_random_forest(&random_forest, params->n_estimators);
+        free(train_data);
     }
-
-    /* Wait for the other threads */
-    for (t = 0; t < NUM_THREADS; t++)
-    {
-        pthread_join(threads[t], &status);
-        sumAccuracy += *(double *)status;
-        free(status);
-    }
-
     return sumAccuracy / k_folds;
 }

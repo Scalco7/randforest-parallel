@@ -11,7 +11,6 @@ struct ModelContext
 {
     const size_t testingFoldIdx;
     const size_t rowsPerFold;
-    const size_t seed;
 };
 
 typedef struct ModelContext ModelContext;

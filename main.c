@@ -20,6 +20,7 @@ int main(int argc, char **argv)
     unsigned int seed;
     if (arguments.random_seed!=RAND_MAX) seed=arguments.random_seed;
     else seed=(unsigned int)time(NULL);
+    srand(seed);
 
     // Read the csv file from args which must be parsed now.
 
@@ -83,7 +84,7 @@ int main(int argc, char **argv)
     // Start the clock for timing.
     clock_t begin_clock = clock();
 
-    double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds, seed);
+    double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds);
     printf("%f\n",
            (cv_accuracy * 100));
 

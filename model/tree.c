@@ -1,7 +1,3 @@
-#define _POSIX_C_SOURCE 200809L 
-
-#include <stdlib.h>
-
 #include "tree.h"
 
 /*
@@ -196,11 +192,11 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
                                                 size_t cols,
                                                 const ModelContext *ctx)
 {
-    // if (log_level > 1)
-    // {
+    if (log_level > 1)
+    {
         printf("calculating best split for dataset...\n");
         printf("rows: %ld\ncols: %ld\n", rows, cols);
-    // }
+    }
 
     // Target classes available in this dataset.
     DecisionTreeTargetClasses classes = get_target_class_values(data, rows, cols, ctx);
@@ -224,7 +220,7 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
         // which is 'cols - 1'.
         int max = cols - 2;
         int min = 0;
-        int index = rand_r(&ctx->seed) % (max + 1 - min) + min;
+        int index = rand() % (max + 1 - min) + min;
         if (!contains_int(features, max_features /* size of 'features' array */, index))
         {
             if (log_level > 1)
