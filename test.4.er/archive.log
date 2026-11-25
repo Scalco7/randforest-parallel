@@ -1,7 +1,0 @@
-### Start Wed Nov 25 11:42:02 2026
-# /usr/bin/gprofng-archive -n -a on --outfile /mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/test.4.er/archive.log /mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/test.4.er
-Copying `/mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/random-forest'  to `/mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/test.4.er/archives/random-forest_qJBbk4imgIf'
-Copying `/usr/lib/x86_64-linux-gnu/libc.so.6'  to `/mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/test.4.er/archives/libc.so.6_dnWuQRcLhw9'
-Copying `/usr/lib/x86_64-linux-gnu/gprofng/libgp-collector.so'  to `/mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/test.4.er/archives/libgp-collector.so_1doggXvug9f'
-Copying `/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2'  to `/mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/test.4.er/archives/ld-linux-x86-64.so.2_dnWuQRcLhw9'
-Copying `/usr/lib/x86_64-linux-gnu/libgcc_s.so.1'  to `/mnt/d/felipe/programas/exercicios/C/Computação de Alto Desempenho/randforest-parallel/test.4.er/archives/libgcc_s.so.1_dnWuQRcLhw9'
