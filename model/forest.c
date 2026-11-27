@@ -14,16 +14,14 @@ const DecisionTreeNode *train_model_tree(double **data,
                                                                  csv_dim->cols,
                                                                  ctx,
                                                                  quantity_of_threads);
-    
-                                                                 
-    log_if_level(1, "calculated best split for the dataset in train_model_tree\n"
-           "half1: %ld\nhalf2: %ld\nbest gini: %f\nbest value: %f\nbest index: %d\n",
-           data_split.data[0].length,
-           data_split.data[1].length,
-           data_split.gini,
-           data_split.value,
-           data_split.index);
 
+    log_if_level(1, "calculated best split for the dataset in train_model_tree\n"
+                    "half1: %ld\nhalf2: %ld\nbest gini: %f\nbest value: %f\nbest index: %d\n",
+                 data_split.data[0].length,
+                 data_split.data[1].length,
+                 data_split.gini,
+                 data_split.value,
+                 data_split.index);
 
     populate_split_data(root, &data_split);
 
@@ -45,12 +43,17 @@ const DecisionTreeNode *train_model_tree(double **data,
     return root;
 }
 
-const DecisionTreeNode **train_model(double **data,
-                                     const RandomForestParameters *params,
-                                     const struct dim *csv_dim,
-                                     const ModelContext *ctx,
-                                     size_t quantity_of_threads)
+void *aThread(void *args)
 {
+    int tid = ((ThreadData *)args)->tid;
+    CommonThreadData *common = (CommonThreadData *)((ThreadData *)args)->common;
+
+    double **data = common->data;
+    const RandomForestParameters *params = common->params;
+    const struct dim *csv_dim = common->csv_dim;
+    const ModelContext *ctx = common->ctx;
+    size_t quantity_of_threads = common->quantity_of_threads;
+
     // Random forest model which is stored as a contigious list of pointers to DecisionTreeNode structs.
     const DecisionTreeNode **random_forest = (const DecisionTreeNode **)
         malloc(sizeof(DecisionTreeNode *) * params->n_estimators);
@@ -58,12 +61,71 @@ const DecisionTreeNode **train_model(double **data,
     // Node ID generator. We use this such that every node in the tree gets assigned a strictly
     // increasing ID for debugging.
     long nodeId = 0;
+    size_t size = 0;
 
     // Populate the array with allocated memory for the random forest with pointers to individual decision
     // trees.
-    for (size_t i = 0; i < params->n_estimators; ++i)
+    for (size_t e = tid; e < params->n_estimators; e += quantity_of_threads)
     {
-        random_forest[i] = train_model_tree(data, params, csv_dim, &nodeId, ctx, quantity_of_threads);
+        random_forest[size++] = train_model_tree(data, params, csv_dim, &nodeId, ctx, quantity_of_threads);
+    }
+
+    RandomForestThreadReturn *response = (RandomForestThreadReturn *)malloc(sizeof(RandomForestThreadReturn));
+
+    response->random_forest = random_forest;
+    response->size = size;
+
+    pthread_exit(response);
+}
+
+const DecisionTreeNode **train_model(double **data,
+                                     const RandomForestParameters *params,
+                                     const struct dim *csv_dim,
+                                     const ModelContext *ctx,
+                                     size_t quantity_of_threads)
+{
+    pthread_t threads[quantity_of_threads];
+    ThreadData threads_data[quantity_of_threads];
+    void *status;
+    size_t i, j, size_random;
+
+    // Random forest model which is stored as a contigious list of pointers to DecisionTreeNode structs.
+    const DecisionTreeNode **random_forest = (const DecisionTreeNode **)
+        malloc(sizeof(DecisionTreeNode *) * params->n_estimators);
+
+    // =============================
+    // Paralelization
+    // =============================
+
+    CommonThreadData common_thread_data = {
+        .quantity_of_threads = quantity_of_threads,
+        .data = data,
+        .params = params,
+        .csv_dim = csv_dim,
+        .ctx = ctx};
+
+    for (i = 0; i < quantity_of_threads; i++)
+    {
+        threads_data[i].tid = i;
+        threads_data[i].common = &common_thread_data;
+
+        pthread_create(&threads[i], NULL, aThread, (void *)&threads_data[i]);
+    }
+
+    size_random = 0;
+
+    for (i = 0; i < quantity_of_threads; i++)
+    {
+        pthread_join(threads[i], &status);
+
+        RandomForestThreadReturn *response = (RandomForestThreadReturn *)status;
+
+        for (j = 0; j < response->size; j++)
+        {
+            random_forest[size_random++] = response->random_forest[j];
+        }
+
+        free(status);
     }
     return random_forest;
 }

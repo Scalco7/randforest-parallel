@@ -1,5 +1,3 @@
-#include <pthread.h>
-
 #include "tree.h"
 
 /*
@@ -258,6 +256,7 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
                                                 const ModelContext *ctx,
                                                 size_t quantity_of_threads)
 {
+    unsigned int seed = (unsigned int)time(NULL);
     // pthread_t threads[quantity_of_threads];
     // ThreadData threads_data[quantity_of_threads];
     // void *status;
@@ -284,7 +283,7 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
         // which is 'cols - 1'.
         int max = cols - 2;
         int min = 0;
-        int index = rand() % (max + 1 - min) + min;
+        int index = rand_r(&seed) % (max + 1 - min) + min;
         if (!contains_int(features, max_features /* size of 'features' array */, index))
         {
             if (log_level > 1)

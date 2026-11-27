@@ -1,8 +1,12 @@
 #ifndef tree_h
 #define tree_h
+#define _POSIX_C_SOURCE 200809L
 
 #include <float.h>
 #include <stdlib.h>
+#include <pthread.h>
+#include <time.h>
+
 #include "../utils/utils.h"
 #include "../utils/log.h"
 
@@ -11,8 +15,8 @@ typedef struct DecisionTreeNode DecisionTreeNode;
 typedef struct DecisionTreeDataSplit DecisionTreeDataSplit;
 typedef struct DecisionTreeTargetClasses DecisionTreeTargetClasses;
 typedef struct BestDatasetData BestDatasetData;
-typedef struct ThreadData ThreadData;
-typedef struct CommonThreadData CommonThreadData;
+// typedef struct ThreadData ThreadData;
+// typedef struct CommonThreadData CommonThreadData;
 
 /*
 Represents a single node in a decision tree that comprise a random forest.
@@ -65,22 +69,22 @@ struct BestDatasetData
     int best_index;
 };
 
-struct ThreadData
-{
-    int tid;
-    const CommonThreadData* common;
-};
+// struct ThreadData
+// {
+//     int tid;
+//     const CommonThreadData* common;
+// };
 
-struct CommonThreadData
-{
-    size_t quantity_of_threads;
-    double **data;
-    size_t max_features;
-    size_t rows;
-    size_t cols;
-    int *features;
-    DecisionTreeTargetClasses classes;
-};
+// struct CommonThreadData
+// {
+//     size_t quantity_of_threads;
+//     double **data;
+//     size_t max_features;
+//     size_t rows;
+//     size_t cols;
+//     int *features;
+//     DecisionTreeTargetClasses classes;
+// };
 
 /*
 Functions to free memory allocated for the structs.
