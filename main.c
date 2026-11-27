@@ -87,11 +87,11 @@ int main(int argc, char **argv)
     clock_t begin_clock = clock();
 
     double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds, (size_t)arguments.threads);
-    printf("%f\n",
-           (cv_accuracy * 100));
-
+   
     // Record and output the time taken to run.
     clock_t end_clock = clock();
+    printf("%f\n",
+           (cv_accuracy * 100));
     printf("%f\n", (double)(end_clock - begin_clock) / CLOCKS_PER_SEC);
 
     // Free loaded csv file data.
