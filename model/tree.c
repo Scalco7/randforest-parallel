@@ -208,11 +208,8 @@ void *aThread(void *args)
 
     unsigned long executions = rows * max_features;
 
-    unsigned int count = 0;
-
     for (size_t e = tid; e < executions; e += quantity_of_threads)
     {
-        count++;
         size_t i = e % max_features;
         size_t j = e / max_features;
 
