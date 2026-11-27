@@ -10,6 +10,9 @@ typedef struct DecisionTreeData DecisionTreeData;
 typedef struct DecisionTreeNode DecisionTreeNode;
 typedef struct DecisionTreeDataSplit DecisionTreeDataSplit;
 typedef struct DecisionTreeTargetClasses DecisionTreeTargetClasses;
+typedef struct BestDatasetData BestDatasetData;
+typedef struct ThreadData ThreadData;
+typedef struct CommonThreadData CommonThreadData;
 
 /*
 Represents a single node in a decision tree that comprise a random forest.
@@ -54,6 +57,31 @@ struct DecisionTreeTargetClasses
     int *labels;
 };
 
+struct BestDatasetData
+{
+    DecisionTreeData *best_data_split;
+    double best_value;
+    double best_gini;
+    int best_index;
+};
+
+struct ThreadData
+{
+    int tid;
+    const CommonThreadData* common;
+};
+
+struct CommonThreadData
+{
+    size_t quantity_of_threads;
+    double **data;
+    size_t max_features;
+    size_t rows;
+    size_t cols;
+    int *features;
+    DecisionTreeTargetClasses classes;
+};
+
 /*
 Functions to free memory allocated for the structs.
 */
@@ -67,7 +95,7 @@ id generator.
 DecisionTreeNode *empty_node(long *id);
 
 /*
-Function to recursively grow a DecisionTreeNode by splitting the dataset and creating 
+Function to recursively grow a DecisionTreeNode by splitting the dataset and creating
 left / right children until fully splitting the rows across all nodes.
 */
 void grow(DecisionTreeNode *decision_tree,
@@ -78,7 +106,8 @@ void grow(DecisionTreeNode *decision_tree,
           size_t rows,
           size_t cols,
           long *nodeId,
-          const ModelContext *ctx);
+          const ModelContext *ctx,
+          size_t quantity_of_threads);
 
 /*
 Calculates the best split for the 'data' given a number of randomly selected features from the data
@@ -88,15 +117,16 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
                                                 size_t max_features,
                                                 size_t rows,
                                                 size_t cols,
-                                                const ModelContext *ctx);
+                                                const ModelContext *ctx,
+                                                size_t quantity_of_threads);
 
 /*
-Populates a given DecisionTreeNode with data from the DecisionTreeDataSplit struct 
+Populates a given DecisionTreeNode with data from the DecisionTreeDataSplit struct
 pointed to by 'data_split'.
 */
 void populate_split_data(DecisionTreeNode *node, DecisionTreeDataSplit *data_split);
 /*
-Given a row of data and a trained decision tree, computes the predicted class target value for the row 
+Given a row of data and a trained decision tree, computes the predicted class target value for the row
 and writes the prediction into the variable pointed to 'prediction_val'.
 */
 void make_prediction(const DecisionTreeNode *decision_tree, double *row, int *prediction_val);

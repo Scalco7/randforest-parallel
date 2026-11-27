@@ -3,7 +3,7 @@
 #include "eval.h"
 #include "../utils/log.h"
 
-void hyperparameter_search(double **data, struct dim *csv_dim)
+void hyperparameter_search(double **data, struct dim *csv_dim, size_t quantity_of_threads)
 {
     // Init the options for number of trees to: 10, 100, 1000.
     size_t n = 3;
@@ -58,7 +58,8 @@ void hyperparameter_search(double **data, struct dim *csv_dim)
             double cv_accuracy = cross_validate(data,
                                                 &params,
                                                 csv_dim,
-                                                k_folds);
+                                                k_folds,
+                                                quantity_of_threads);
 
             log_if_level(0, "[hyperparameter search] cross validation accuracy: %f%% (%ld%%)\n",
                        (cv_accuracy * 100),
@@ -117,7 +118,8 @@ double eval_model(const DecisionTreeNode **random_forest,
 double cross_validate(double **data,
                       const RandomForestParameters *params,
                       const struct dim *csv_dim,
-                      const size_t k_folds)
+                      const size_t k_folds,
+                      size_t quantity_of_threads)
 {
     double sumAccuracy = 0;
     size_t rows = csv_dim->rows;
@@ -151,7 +153,8 @@ double cross_validate(double **data,
             train_data,
             params,
             &train_dim,
-            &ctx);
+            &ctx,
+            quantity_of_threads);
         // Evaluate on the test fold (still using the full data array for eval_model, which uses ctx to select test rows)
         const double accuracy = eval_model(
             random_forest,

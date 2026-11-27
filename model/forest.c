@@ -4,14 +4,16 @@ const DecisionTreeNode *train_model_tree(double **data,
                                          const RandomForestParameters *params,
                                          const struct dim *csv_dim,
                                          long *nodeId /* Ascending node ID generator */,
-                                         const ModelContext *ctx)
+                                         const ModelContext *ctx,
+                                         size_t quantity_of_threads)
 {
     DecisionTreeNode *root = empty_node(nodeId);
     DecisionTreeDataSplit data_split = calculate_best_data_split(data,
                                                                  params->max_features,
                                                                  csv_dim->rows,
                                                                  csv_dim->cols,
-                                                                 ctx);
+                                                                 ctx,
+                                                                 quantity_of_threads);
     
                                                                  
     log_if_level(1, "calculated best split for the dataset in train_model_tree\n"
@@ -34,7 +36,8 @@ const DecisionTreeNode *train_model_tree(double **data,
          csv_dim->rows,
          csv_dim->cols,
          nodeId,
-         ctx);
+         ctx,
+         quantity_of_threads);
 
     // Free any temp memory.
     free(data_split.data);
@@ -45,7 +48,8 @@ const DecisionTreeNode *train_model_tree(double **data,
 const DecisionTreeNode **train_model(double **data,
                                      const RandomForestParameters *params,
                                      const struct dim *csv_dim,
-                                     const ModelContext *ctx)
+                                     const ModelContext *ctx,
+                                     size_t quantity_of_threads)
 {
     // Random forest model which is stored as a contigious list of pointers to DecisionTreeNode structs.
     const DecisionTreeNode **random_forest = (const DecisionTreeNode **)
@@ -59,7 +63,7 @@ const DecisionTreeNode **train_model(double **data,
     // trees.
     for (size_t i = 0; i < params->n_estimators; ++i)
     {
-        random_forest[i] = train_model_tree(data, params, csv_dim, &nodeId, ctx);
+        random_forest[i] = train_model_tree(data, params, csv_dim, &nodeId, ctx, quantity_of_threads);
     }
     return random_forest;
 }

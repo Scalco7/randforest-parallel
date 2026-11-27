@@ -33,7 +33,8 @@ train_model_tree(double **data,
                  const RandomForestParameters *params,
                  const struct dim *csv_dim,
                  long *nodeId /* Ascending node ID generator */,
-                 const ModelContext *ctx);
+                 const ModelContext *ctx,
+                 size_t quantity_of_threads);
 
 /*
 Trains a random forest model that is comprised of individually built decision trees. Returns an array 
@@ -42,7 +43,8 @@ of pointers to DecisionTreeNode's that are the roots of the decision trees in th
 const DecisionTreeNode **train_model(double **data,
                                      const RandomForestParameters *params,
                                      const struct dim *csv_dim,
-                                     const ModelContext *ctx);
+                                     const ModelContext *ctx,
+                                     size_t quantity_of_threads);
 
 /*
 Given a single row, gets predictions from every decision tree in the 'random_forest' model

@@ -12,6 +12,8 @@ int main(int argc, char **argv)
     struct arguments arguments;
     parse_args(argc, argv, &arguments);
 
+    printf("A execução do algoritmo acontecerá com: %d Threads\n", arguments.threads);
+
 
     set_log_level(arguments.log_level);
 
@@ -84,7 +86,7 @@ int main(int argc, char **argv)
     // Start the clock for timing.
     clock_t begin_clock = clock();
 
-    double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds);
+    double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds, (size_t)arguments.threads);
     printf("%f\n",
            (cv_accuracy * 100));
 

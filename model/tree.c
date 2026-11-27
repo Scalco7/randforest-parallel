@@ -1,3 +1,5 @@
+#include <pthread.h>
+
 #include "tree.h"
 
 /*
@@ -23,12 +25,12 @@ DecisionTreeNode *empty_node(long *id)
     (*id)++;
 
     log_if_level(2, "created a DecisionTreeNode with id %ld stored at address %p \n", node->id, node);
-    
+
     return node;
 }
 
 /*
-Populates a given DecisionTreeNode with data from the DecisionTreeDataSplit struct 
+Populates a given DecisionTreeNode with data from the DecisionTreeDataSplit struct
 pointed to by 'data_split'.
 */
 void populate_split_data(DecisionTreeNode *node, DecisionTreeDataSplit *data_split)
@@ -46,7 +48,7 @@ DecisionTreeTargetClasses get_target_class_values(double **data, size_t rows, si
 {
 
     log_if_level(1, "generating class value set...\n");
-    
+
     size_t count = 0;
     int *target_class_values = malloc(count * sizeof(int));
 
@@ -114,8 +116,8 @@ DecisionTreeData *split_dataset(int feature_index,
 {
     log_if_level(1, "splitting dataset into two halves...\n");
 
-    double **left = malloc(rows * sizeof(double*));
-    double **right = malloc(rows * sizeof(double*));
+    double **left = malloc(rows * sizeof(double *));
+    double **right = malloc(rows * sizeof(double *));
 
     size_t left_count = 0;
     size_t right_count = 0;
@@ -186,12 +188,84 @@ double calculate_gini_index(DecisionTreeData *data_split,
     return gini;
 }
 
+void *aThread(void *args)
+{
+    ThreadData *t_data = (ThreadData *)args;
+
+    int tid = t_data->tid;
+    size_t quantity_of_threads = t_data->common->quantity_of_threads;
+    double **data = t_data->common->data;
+    size_t max_features = t_data->common->max_features;
+    size_t rows = t_data->common->rows;
+    size_t cols = t_data->common->cols;
+    int *features = t_data->common->features;
+    DecisionTreeTargetClasses classes = t_data->common->classes;
+
+    DecisionTreeData *best_data_split = NULL;
+    double best_value = DBL_MAX;
+    double best_gini = DBL_MAX;
+    int best_index = INT_MAX;
+
+    unsigned long executions = rows * max_features;
+
+    unsigned int count = 0;
+
+    for (size_t e = tid; e < executions; e += quantity_of_threads)
+    {
+        count++;
+        size_t i = e % max_features;
+        size_t j = e / max_features;
+
+        int feature_index = features[i];
+
+        DecisionTreeData *data_split = split_dataset(feature_index,
+                                                     data[j][feature_index],
+                                                     data,
+                                                     rows);
+        double gini = calculate_gini_index(data_split, classes.labels, classes.count, cols);
+
+        if (gini < best_gini)
+        {
+            best_index = feature_index;
+            best_value = data[j][feature_index];
+            best_gini = gini;
+
+            // First free the memory that was previously allocated for the 'data_split' and pointer
+            // which was assigned to 'best_data_split' since now we have found a new better split.
+            if (best_data_split)
+                free_decision_tree_data(best_data_split);
+
+            best_data_split = data_split;
+        }
+        else
+        {
+            free_decision_tree_data(data_split);
+        }
+    }
+
+    BestDatasetData *best_dataset;
+    best_dataset = (BestDatasetData *)malloc(sizeof(BestDatasetData));
+
+    best_dataset->best_data_split = best_data_split;
+    best_dataset->best_value = best_value;
+    best_dataset->best_gini = best_gini;
+    best_dataset->best_index = best_index;
+
+    pthread_exit((void *)best_dataset);
+}
+
 DecisionTreeDataSplit calculate_best_data_split(double **data,
                                                 size_t max_features,
                                                 size_t rows,
                                                 size_t cols,
-                                                const ModelContext *ctx)
+                                                const ModelContext *ctx,
+                                                size_t quantity_of_threads)
 {
+    pthread_t threads[quantity_of_threads];
+    ThreadData threads_data[quantity_of_threads];
+    void *status;
+    size_t i;
+
     if (log_level > 1)
     {
         printf("calculating best split for dataset...\n");
@@ -200,13 +274,6 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
 
     // Target classes available in this dataset.
     DecisionTreeTargetClasses classes = get_target_class_values(data, rows, cols, ctx);
-
-    // Keeping track of best data split available along with best parameters associated with
-    // that data split.
-    DecisionTreeData *best_data_split = NULL;
-    double best_value = DBL_MAX;
-    double best_gini = DBL_MAX;
-    int best_index = INT_MAX;
 
     // Create a features array and initialize to avoid non-set memory.
     int *features = malloc(max_features * sizeof(int));
@@ -231,35 +298,57 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
     if (log_level > 1)
         printf("-----------------------------------------\n");
 
-    for (size_t i = 0; i < max_features; ++i)
+    // =============================
+    // Paralelization
+    // =============================
+
+    CommonThreadData common_thread_data = {
+        .quantity_of_threads = quantity_of_threads,
+        .data = data,
+        .max_features = max_features,
+        .rows = rows,
+        .cols = cols,
+        .features = features,
+        .classes = classes};
+
+    for (i = 0; i < quantity_of_threads; i++)
     {
-        int feature_index = features[i];
-        for (size_t j = 0; j < rows; ++j)
+        threads_data[i].tid = i;
+        threads_data[i].common = &common_thread_data;
+
+        pthread_create(&threads[i], NULL, aThread, (void *)&threads_data[i]);
+    }
+
+    DecisionTreeData *best_data_split = NULL;
+    double best_value = DBL_MAX;
+    double best_gini = DBL_MAX;
+    int best_index = INT_MAX;
+
+    for (i = 0; i < quantity_of_threads; i++)
+    {
+        pthread_join(threads[i], &status);
+
+        double gini = ((BestDatasetData *)status)->best_gini;
+
+        if (gini < best_gini)
         {
-            DecisionTreeData *data_split = split_dataset(feature_index,
-                                                         data[j][feature_index],
-                                                         data,
-                                                         rows);
-            double gini = calculate_gini_index(data_split, classes.labels, classes.count, cols);
+            best_index = ((BestDatasetData *)status)->best_index;
+            best_value = ((BestDatasetData *)status)->best_value;
+            best_gini = gini;
 
-            if (gini < best_gini)
-            {
-                best_index = feature_index;
-                best_value = data[j][feature_index];
-                best_gini = gini;
+            // First free the memory that was previously allocated for the 'data_split' and pointer
+            // which was assigned to 'best_data_split' since now we have found a new better split.
+            if (best_data_split)
+                free_decision_tree_data(best_data_split);
 
-                // First free the memory that was previously allocated for the 'data_split' and pointer
-                // which was assigned to 'best_data_split' since now we have found a new better split.
-                if (best_data_split)
-                    free_decision_tree_data(best_data_split);
-
-                best_data_split = data_split;
-            }
-            else
-            {
-                free_decision_tree_data(data_split);
-            }
+            best_data_split = ((BestDatasetData *)status)->best_data_split;
         }
+        else
+        {
+            free_decision_tree_data(((BestDatasetData *)status)->best_data_split);
+        }
+
+        free(status);
     }
 
     // Free any other memory.
@@ -277,7 +366,8 @@ void grow(DecisionTreeNode *decision_tree,
           size_t rows,
           size_t cols,
           long *nodeId,
-          const ModelContext *ctx)
+          const ModelContext *ctx,
+          size_t quantity_of_threads)
 {
     DecisionTreeData left_half = decision_tree->split_data_halves[0];
     DecisionTreeData right_half = decision_tree->split_data_halves[1];
@@ -323,7 +413,8 @@ void grow(DecisionTreeNode *decision_tree,
                                                                      max_features,
                                                                      left_half.length /* rows */,
                                                                      cols,
-                                                                     ctx);
+                                                                     ctx,
+                                                                     quantity_of_threads);
 
         // Create the left child of the current node and populate with data from the data split.
         decision_tree->leftChild = empty_node(nodeId);
@@ -337,7 +428,8 @@ void grow(DecisionTreeNode *decision_tree,
              rows,
              cols,
              nodeId,
-             ctx);
+             ctx,
+             quantity_of_threads);
 
         free(data_split.data);
     }
@@ -351,7 +443,8 @@ void grow(DecisionTreeNode *decision_tree,
                                                                      max_features,
                                                                      right_half.length /* rows */,
                                                                      cols,
-                                                                     ctx);
+                                                                     ctx,
+                                                                     quantity_of_threads);
 
         // Create the right child of the current node and populate with data from the data split.
         decision_tree->rightChild = empty_node(nodeId);
@@ -365,7 +458,8 @@ void grow(DecisionTreeNode *decision_tree,
              rows,
              cols,
              nodeId,
-             ctx);
+             ctx,
+             quantity_of_threads);
 
         free(data_split.data);
     }
