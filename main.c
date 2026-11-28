@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "eval/eval.h"
 #include "utils/argparse.h"
 #include "utils/data.h"
@@ -85,15 +87,19 @@ int main(int argc, char **argv) {
   // _2d_checksum(pivoted_data, csv_dim.rows, csv_dim.cols));
 
   // Start the clock for timing.
-  clock_t begin_clock = clock();
+  struct timespec begin_time, end_time;
+  clock_gettime(CLOCK_MONOTONIC, &begin_time);
 
   double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds,
                                       seed, arguments.threads);
-  printf("%f\n", (cv_accuracy * 100));
 
   // Record and output the time taken to run.
-  clock_t end_clock = clock();
-  printf("%f\n", (double)(end_clock - begin_clock) / CLOCKS_PER_SEC);
+  clock_gettime(CLOCK_MONOTONIC, &end_time);
+  double elapsed_time = (end_time.tv_sec - begin_time.tv_sec) +
+                        (end_time.tv_nsec - begin_time.tv_nsec) / 1e9;
+
+  printf("%f\n", (cv_accuracy * 100));
+  printf("%f\n", elapsed_time);
 
   // Free loaded csv file data.
   free(data);

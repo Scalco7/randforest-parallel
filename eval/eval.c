@@ -105,6 +105,7 @@ double eval_model(const DecisionTreeNode **random_forest, double **data,
 }
 
 void *cross_validate_fold(void *arg) {
+  time_t start, finish;
   ThreadData *args = (ThreadData *)arg;
 
   int tid = args->tid;
@@ -114,6 +115,9 @@ void *cross_validate_fold(void *arg) {
   const struct dim *csv_dim = args->common->csv_dim;
   const size_t k_folds = args->common->k_folds;
   int num_of_threads = args->common->num_of_threads;
+
+  time(&start);
+  printf("[THREAD %d] start: %ld\n", tid, start);
 
   double *sumAccuracy = (double *)malloc(sizeof(double));
   *sumAccuracy = 0;
@@ -155,8 +159,8 @@ void *cross_validate_fold(void *arg) {
 
     // printf("[THREAD %d] fold: %lu - accuracy: %f\n", tid, foldIdx, accuracy);
   }
-
-  // printf("[THREAD %d] sum: %f\n", tid, *sumAccuracy);
+  time(&finish);
+  printf("[THREAD %d] finish: %ld\n", tid, finish);
 
   pthread_exit((void *)sumAccuracy);
 }
