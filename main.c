@@ -9,7 +9,6 @@
 #include <string.h>
 #include <time.h>
 
-
 int main(int argc, char **argv) {
   struct arguments arguments;
   parse_args(argc, argv, &arguments);
@@ -74,10 +73,8 @@ int main(int argc, char **argv) {
 
   // Print random forest parameters.
 
-  /*
-      if (log_level > 0)
-          print_params(&params);
-  */
+  if (log_level > 1)
+    print_params(&params);
 
   // Pivot the csv file data into a two dimensional array.
   double **pivoted_data;

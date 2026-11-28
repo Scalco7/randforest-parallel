@@ -116,8 +116,10 @@ void *cross_validate_fold(void *arg) {
   const size_t k_folds = args->common->k_folds;
   int num_of_threads = args->common->num_of_threads;
 
-  time(&start);
-  printf("[THREAD %d] start: %ld\n", tid, start);
+  if (log_level > 1) {
+    time(&start);
+    printf("[THREAD %d] start: %ld\n", tid, start);
+  }
 
   double *sumAccuracy = (double *)malloc(sizeof(double));
   *sumAccuracy = 0;
@@ -159,8 +161,10 @@ void *cross_validate_fold(void *arg) {
 
     // printf("[THREAD %d] fold: %lu - accuracy: %f\n", tid, foldIdx, accuracy);
   }
-  time(&finish);
-  printf("[THREAD %d] finish: %ld\n", tid, finish);
+  if (log_level > 1) {
+    time(&finish);
+    printf("[THREAD %d] finish: %ld\n", tid, finish);
+  }
 
   pthread_exit((void *)sumAccuracy);
 }
