@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
 
   // Print random forest parameters.
 
-  if (log_level > 1)
+  if (log_level > 2)
     print_params(&params);
 
   // Pivot the csv file data into a two dimensional array.

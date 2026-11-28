@@ -53,7 +53,7 @@ DecisionTreeTargetClasses get_target_class_values(double **data, size_t rows,
                                                   size_t cols,
                                                   const ModelContext *ctx) {
 
-  log_if_level(1, "generating class value set...\n");
+  log_if_level(2, "generating class value set...\n");
 
   size_t count = 0;
   int *target_class_values = malloc(count * sizeof(int));
@@ -61,14 +61,14 @@ DecisionTreeTargetClasses get_target_class_values(double **data, size_t rows,
   for (size_t i = 0; i < rows; ++i) {
     // Skip rows that we are withholding from training for evaluation.
     if (is_row_part_of_testing_fold(i, ctx)) {
-      log_if_level(1, "  skipping row %ld which is part of testing fold %ld\n",
+      log_if_level(2, "  skipping row %ld which is part of testing fold %ld\n",
                    i, ctx->testingFoldIdx);
       continue;
     }
 
     int class_target = (int)data[i][cols - 1];
     if (!contains_int(target_class_values, count, class_target)) {
-      log_if_level(1, "  adding %d \n", class_target);
+      log_if_level(2, "  adding %d \n", class_target);
       count++;
       int *temp = realloc(target_class_values, count * sizeof(int));
       if (temp != NULL)
@@ -77,7 +77,7 @@ DecisionTreeTargetClasses get_target_class_values(double **data, size_t rows,
     }
   }
   log_if_level(
-      1, "-------------------------------\ncount of unique classes: %ld\n",
+      2, "-------------------------------\ncount of unique classes: %ld\n",
       count);
   return (DecisionTreeTargetClasses){count, target_class_values};
 }
@@ -116,7 +116,7 @@ for the two halves of the split.
 */
 DecisionTreeData *split_dataset(int feature_index, double value, double **data,
                                 size_t rows) {
-  log_if_level(1, "splitting dataset into two halves...\n");
+  log_if_level(2, "splitting dataset into two halves...\n");
 
   double **left = malloc(rows * sizeof(double *));
   double **right = malloc(rows * sizeof(double *));
@@ -138,14 +138,14 @@ DecisionTreeData *split_dataset(int feature_index, double value, double **data,
   data_split[0] = (DecisionTreeData){left_count, left};
   data_split[1] = (DecisionTreeData){right_count, right};
 
-  log_if_level(1, "split dataset into: %ld | %ld\n", left_count, right_count);
+  log_if_level(2, "split dataset into: %ld | %ld\n", left_count, right_count);
 
   return data_split;
 }
 
 double calculate_gini_index(DecisionTreeData *data_split, int *class_labels,
                             size_t class_labels_count, size_t cols) {
-  log_if_level(1, "calculating gini index based on split...\n");
+  log_if_level(2, "calculating gini index based on split...\n");
 
   // DecisionTreeData data split should consist of two halves.
   size_t count = 2;
@@ -174,8 +174,8 @@ double calculate_gini_index(DecisionTreeData *data_split, int *class_labels,
     gini += (1.0 - sum) * ((double)size / (double)n_instances);
   }
 
-  log_if_level(1, "gini: %f\n", gini);
-  log_if_level(1, "-----------------------------------------\n");
+  log_if_level(2, "gini: %f\n", gini);
+  log_if_level(2, "-----------------------------------------\n");
 
   return gini;
 }
@@ -184,7 +184,7 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
                                                 size_t max_features,
                                                 size_t rows, size_t cols,
                                                 const ModelContext *ctx) {
-  if (log_level > 1) {
+  if (log_level > 2) {
     printf("calculating best split for dataset...\n");
     printf("rows: %lu\ncols: %lu\n", rows, cols);
   }
@@ -214,12 +214,12 @@ DecisionTreeDataSplit calculate_best_data_split(double **data,
     int index = rand_r(&ctx->seed) % (max + 1 - min) + min;
     if (!contains_int(features, max_features /* size of 'features' array */,
                       index)) {
-      if (log_level > 1)
+      if (log_level > 2)
         printf("adding unique index: %d\n", index);
       features[count++] = index;
     }
   }
-  if (log_level > 1)
+  if (log_level > 2)
     printf("-----------------------------------------\n");
 
   for (size_t i = 0; i < max_features; ++i) {
