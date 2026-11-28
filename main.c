@@ -1,100 +1,107 @@
-#include <stdio.h>
-#include <string.h>
-#include <time.h>
 #include "eval/eval.h"
 #include "utils/argparse.h"
 #include "utils/data.h"
-#include "utils/utils.h"
 #include "utils/log.h"
+#include "utils/utils.h"
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
 
-int main(int argc, char **argv)
-{
-    struct arguments arguments;
-    parse_args(argc, argv, &arguments);
+int main(int argc, char **argv) {
+  struct arguments arguments;
+  parse_args(argc, argv, &arguments);
 
-    printf("A execução do algoritmo acontecerá com: %d Threads\n", arguments.threads);
+  printf("A execução do algoritmo acontecerá com: %d Threads\n",
+         arguments.threads);
 
+  set_log_level(arguments.log_level);
 
-    set_log_level(arguments.log_level);
+  // Optionally set the random seed if a specific random seed was provided via
+  // an argument.
 
-    // Optionally set the random seed if a specific random seed was provided via an argument.
+  unsigned int seed;
+  if (arguments.random_seed != RAND_MAX)
+    seed = arguments.random_seed;
+  else
+    seed = (unsigned int)time(NULL);
+  srand(seed);
 
-    unsigned int seed;
-    if (arguments.random_seed!=RAND_MAX) seed=arguments.random_seed;
-    else seed=(unsigned int)time(NULL);
-    srand(seed);
+  // Read the csv file from args which must be parsed now.
 
-    // Read the csv file from args which must be parsed now.
+  const char *file_name = arguments.args[0];
+  if (!file_name) {
+    printf("Usage: %s <CSV_FILE> [--num_rows N] [--num_cols N] [--log_level N] "
+           "[--seed N]\n",
+           argv[0]);
+    return 1;
+  }
 
-    const char *file_name = arguments.args[0];
-    if (!file_name) {
-        printf("Usage: %s <CSV_FILE> [--num_rows N] [--num_cols N] [--log_level N] [--seed N]\n", argv[0]);
-        return 1;
-    }
+  // If the values for rows and cols were provided as arguments, then use them
+  // for the 'dim' struct, otherwise call 'parse_csv_dims()' to parse the csv
+  // file provided to compute the size of the csv file.
+  struct dim csv_dim;
 
-    // If the values for rows and cols were provided as arguments, then use them for the
-    // 'dim' struct, otherwise call 'parse_csv_dims()' to parse the csv file provided to
-    // compute the size of the csv file.
-    struct dim csv_dim;
+  if (arguments.rows && arguments.cols)
+    csv_dim = (struct dim){.rows = arguments.rows, .cols = arguments.cols};
+  else
+    csv_dim = parse_csv_dims(file_name);
 
-    if (arguments.rows && arguments.cols)
-        csv_dim = (struct dim){.rows = arguments.rows, .cols = arguments.cols};
-    else
-        csv_dim = parse_csv_dims(file_name);
+  /*
+      log_if_level(0, "using:\n  seed: %d\n  verbose log level: %d\n  rows: %ld,
+     cols: %ld\nreading from csv file:\n  \"%s\"\n", seed, arguments.log_level,
+                 csv_dim.rows,
+                 csv_dim.cols,
+                 file_name);
+  */
 
-/*
-    log_if_level(0, "using:\n  seed: %d\n  verbose log level: %d\n  rows: %ld, cols: %ld\nreading from csv file:\n  \"%s\"\n",
-               seed,
-               arguments.log_level,
-               csv_dim.rows,
-               csv_dim.cols,
-               file_name);
-*/
+  // Allocate memory for the data coming from the .csv and read in the data.
+  double *data = malloc(sizeof(double) * csv_dim.rows * csv_dim.cols);
+  parse_csv(file_name, &data, csv_dim);
 
-    // Allocate memory for the data coming from the .csv and read in the data.
-    double *data = malloc(sizeof(double) * csv_dim.rows * csv_dim.cols);
-    parse_csv(file_name, &data, csv_dim);
+  // Compute a checksum of the data to verify that loaded correctly.
+  // log_if_level(1, "data checksum = %f\n", _1d_checksum(data, csv_dim.rows *
+  // csv_dim.cols));
 
-    // Compute a checksum of the data to verify that loaded correctly.
-    //log_if_level(1, "data checksum = %f\n", _1d_checksum(data, csv_dim.rows * csv_dim.cols));
+  const int k_folds = 20;
 
-    const int k_folds = 20 ;
+  // log_if_level(0, "using:\n  k_folds: %d\n", k_folds);
 
-    //log_if_level(0, "using:\n  k_folds: %d\n", k_folds);
+  // Example configuration for a random forest model.
+  const RandomForestParameters params = {
+      .n_estimators = 20 /* Number of trees in the random forest model. */,
+      .max_depth = 7 /* Maximum depth of a tree in the model. */,
+      .min_samples_leaf = 3,
+      .max_features = 10};
 
-    // Example configuration for a random forest model.
-    const RandomForestParameters params = {
-        .n_estimators = 20 /* Number of trees in the random forest model. */,
-        .max_depth = 7 /* Maximum depth of a tree in the model. */,
-        .min_samples_leaf = 3,
-        .max_features = 10
-    };
+  // Print random forest parameters.
 
-    // Print random forest parameters.
+  /*
+      if (log_level > 0)
+          print_params(&params);
+  */
 
-/*
-    if (log_level > 0)
-        print_params(&params);
-*/
+  // Pivot the csv file data into a two dimensional array.
+  double **pivoted_data;
+  pivot_data(data, csv_dim, &pivoted_data);
 
-    // Pivot the csv file data into a two dimensional array.
-    double **pivoted_data;
-    pivot_data(data, csv_dim, &pivoted_data);
+  // log_if_level(1, "checksum of pivoted 2d array: %f\n",
+  // _2d_checksum(pivoted_data, csv_dim.rows, csv_dim.cols));
 
-    //log_if_level(1, "checksum of pivoted 2d array: %f\n", _2d_checksum(pivoted_data, csv_dim.rows, csv_dim.cols));
-    
-    // Start the clock for timing.
-    clock_t begin_clock = clock();
+  struct timespec begin_time, end_time;
+  clock_gettime(CLOCK_MONOTONIC, &begin_time);
 
-    double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds, (size_t)arguments.threads);
-   
-    // Record and output the time taken to run.
-    clock_t end_clock = clock();
-    printf("%f\n",
-           (cv_accuracy * 100));
-    printf("%f\n", (double)(end_clock - begin_clock) / CLOCKS_PER_SEC);
+  double cv_accuracy = cross_validate(pivoted_data, &params, &csv_dim, k_folds,
+                                      arguments.threads);
 
-    // Free loaded csv file data.
-    free(data);
-    free(pivoted_data);
+  // Record and output the time taken to run.
+  clock_gettime(CLOCK_MONOTONIC, &end_time);
+  double elapsed_time = (end_time.tv_sec - begin_time.tv_sec) +
+                        (end_time.tv_nsec - begin_time.tv_nsec) / 1e9;
+
+  printf("%f\n", (cv_accuracy * 100));
+  printf("%f\n", elapsed_time);
+
+  // Free loaded csv file data.
+  free(data);
+  free(pivoted_data);
 }
